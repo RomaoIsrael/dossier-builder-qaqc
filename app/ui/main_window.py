@@ -5,7 +5,7 @@ import getpass
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 import fitz  # PyMuPDF
 from PySide6.QtCore import QSize, QThread, QTimer, QUrl, Qt, Signal
@@ -67,6 +67,18 @@ from app.ui.dialogs import (
 from app.ui.theme import apply_theme
 from app.ui.widgets import DocumentListWidget, RailEntry, SectionTreeWidget, ThumbnailRailWidget
 from app.utils.naming import render_naming_pattern
+
+# Relaciona project.generated_template_kind con la plantilla Word que lo
+# genero (ver app.core.template_filler): permite, al editar los metadatos de
+# un proyecto ya creado, volver a generar su caratula (portada + indice +
+# caratula de CD) con los datos corregidos en vez de dejarla desactualizada
+# (ver MainWindow.edit_metadata). Un proyecto creado subiendo su propio PDF
+# ya armado no tiene entrada aqui (generated_template_kind es None).
+_GENERATED_TEMPLATE_KINDS: dict[str, tuple[str, Callable]] = {
+    "ldss": ("LDSS", template_filler.generate_ldss_template_pdf),
+    "wo_capex": ("WO CAPEX", template_filler.generate_wo_capex_template_pdf),
+    "pci": ("PCI", template_filler.generate_pci_template_pdf),
+}
 
 logger = get_logger("ui.main_window")
 
@@ -765,17 +777,23 @@ class MainWindow(QMainWindow):
         self._refresh_ui()
 
     def _new_project_with_ldss_template(self, name: str) -> None:
-        self._new_project_with_generated_template(name, "LDSS", template_filler.generate_ldss_template_pdf)
+        self._new_project_with_generated_template(
+            name, "LDSS", "ldss", template_filler.generate_ldss_template_pdf
+        )
 
     def _new_project_with_wo_capex_template(self, name: str) -> None:
         self._new_project_with_generated_template(
-            name, "WO CAPEX", template_filler.generate_wo_capex_template_pdf
+            name, "WO CAPEX", "wo_capex", template_filler.generate_wo_capex_template_pdf
         )
 
     def _new_project_with_pci_template(self, name: str) -> None:
-        self._new_project_with_generated_template(name, "PCI", template_filler.generate_pci_template_pdf)
+        self._new_project_with_generated_template(
+            name, "PCI", "pci", template_filler.generate_pci_template_pdf
+        )
 
-    def _new_project_with_generated_template(self, name: str, template_label: str, generate_pdf_fn) -> None:
+    def _new_project_with_generated_template(
+        self, name: str, template_label: str, template_kind: str, generate_pdf_fn
+    ) -> None:
         """La plantilla (caratula + indice + caratula de CD) se genera sola:
         se piden los datos del proyecto, se completan en la plantilla Word
         correspondiente (ver app.core.template_filler) y se convierte a PDF
@@ -801,6 +819,7 @@ class MainWindow(QMainWindow):
 
         project = self.project_service.new_project(name)
         project.metadata = metadata
+        project.generated_template_kind = template_kind
 
         self.statusBar().showMessage(
             f"Generando plantilla {template_label} (completando el Word y convirtiendo a PDF)..."
@@ -967,9 +986,58 @@ class MainWindow(QMainWindow):
         if not self._require_project():
             return
         dialog = MetadataDialog(self.project.metadata, self)
-        if dialog.exec():
-            self.project.metadata = dialog.result_metadata()
-            self._touch_project("Editar metadatos")
+        if not dialog.exec():
+            return
+        self.project.metadata = dialog.result_metadata()
+        self._touch_project("Editar metadatos")
+        self._regenerate_template_caratula_if_applicable()
+
+    def _regenerate_template_caratula_if_applicable(self) -> None:
+        """Si la plantilla del proyecto se genero sola desde un Word (LDSS,
+        WO CAPEX o PCI), la vuelve a generar con los metadatos actuales, para
+        que la caratula (portada + indice + caratula de CD) no quede
+        desactualizada despues de editar los metadatos (pedido explicito del
+        usuario). No hace nada si el proyecto se creo subiendo su propio PDF
+        ya armado (``generated_template_kind`` es None).
+
+        Reutiliza el mismo archivo de salida que la generacion original (la
+        ruta depende solo del id del proyecto y el tipo de plantilla, ver
+        ``template_filler._generate_template_pdf``), asi que no hace falta
+        reconstruir el arbol de secciones ni tocar los documentos ya
+        agregados: la cantidad y el orden de paginas de la plantilla no
+        cambian, solo el texto de sus campos.
+        """
+        kind = self.project.generated_template_kind
+        entry = _GENERATED_TEMPLATE_KINDS.get(kind) if kind else None
+        if entry is None:
+            return
+        template_label, generate_pdf_fn = entry
+
+        self.statusBar().showMessage(
+            f"Actualizando la caratula {template_label} con los metadatos nuevos..."
+        )
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            template_pdf_path = generate_pdf_fn(self.project.metadata, self.project.id)
+        except (template_filler.TemplateFillError, WordConversionError) as exc:
+            QMessageBox.warning(
+                self,
+                f"No se pudo actualizar la caratula {template_label}",
+                "Los metadatos se guardaron, pero no se pudo regenerar la caratula del "
+                f"dossier con los datos nuevos:\n\n{exc}\n\nLa caratula conserva los "
+                "valores anteriores; puede volver a intentarlo editando los metadatos "
+                "de nuevo.",
+            )
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+            self.statusBar().clearMessage()
+
+        self.project.template_path = template_pdf_path
+        self.project.template_page_count = pdf_engine.get_page_count(template_pdf_path)
+        self._touch_project("Regenerar caratula de plantilla", template_pdf_path)
+        self._refresh_ui()
+        self.statusBar().showMessage(f"Caratula {template_label} actualizada con los nuevos datos.", 6000)
 
     def edit_settings(self) -> None:
         if not self._require_project():

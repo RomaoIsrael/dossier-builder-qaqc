@@ -435,8 +435,13 @@ crear el proyecto, para completar la plantilla con esos datos; el campo
 actualiza solo cada vez que se confirma el formulario, para no tener que
 volver a escribirlo en cada proyecto nuevo). Despu&eacute;s se puede
 volver a abrir este formulario desde el bot&oacute;n <b>Metadatos</b> para
-corregir algo, igual que con cualquier otro proyecto (corregirlo ahi NO
-vuelve a regenerar la plantilla ya creada).</p>
+corregir algo: en un proyecto LDSS/WO CAPEX/PCI, al confirmar el
+formulario la car&aacute;tula (portada, &iacute;ndice y car&aacute;tula de
+CD) se regenera sola con los datos nuevos, sin tocar las secciones ni los
+documentos ya agregados. En un proyecto con PDF propio (subido por el
+usuario) no hay car&aacute;tula que regenerar: corregir los metadatos ahi
+solo actualiza el nombre de archivo de salida y las propiedades
+(Titulo/Autor/Asunto) del PDF final.</p>
 
 <h2>8. Configuracion del proyecto</h2>
 <ul>

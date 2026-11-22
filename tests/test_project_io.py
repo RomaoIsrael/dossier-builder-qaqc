@@ -27,6 +27,33 @@ def test_save_and_open_round_trip(tmp_path):
     assert reopened.project_file_path == str(saved_path)
 
 
+def test_generated_template_kind_survives_save_and_open_round_trip(tmp_path):
+    """``generated_template_kind`` (LDSS/WO CAPEX/PCI) debe persistir igual
+    que cualquier otro campo del proyecto: lo usa MainWindow.edit_metadata
+    para saber si hay que regenerar la caratula al editar los metadatos."""
+    service = _service(tmp_path)
+    project = service.new_project("Proyecto LDSS")
+    project.generated_template_kind = "ldss"
+
+    saved_path = service.save(project, str(tmp_path / "mi_proyecto_ldss"))
+    reopened = service.open(str(saved_path))
+
+    assert reopened.generated_template_kind == "ldss"
+
+
+def test_generated_template_kind_defaults_to_none_for_uploaded_template(tmp_path):
+    """Un proyecto creado subiendo su propio PDF ya armado no debe quedar
+    marcado con ningun ``generated_template_kind`` (no hay caratula Word que
+    regenerar)."""
+    service = _service(tmp_path)
+    project = service.new_project("Proyecto con PDF propio")
+
+    saved_path = service.save(project, str(tmp_path / "mi_proyecto_custom"))
+    reopened = service.open(str(saved_path))
+
+    assert reopened.generated_template_kind is None
+
+
 def test_open_missing_file_raises_project_error(tmp_path):
     service = _service(tmp_path)
     try:

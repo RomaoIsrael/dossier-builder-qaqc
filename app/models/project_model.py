@@ -104,6 +104,14 @@ class Project:
     template_path: str = ""
     template_page_count: Optional[int] = None
 
+    # "ldss" | "wo_capex" | "pci" si la plantilla (caratula + indice + CD) se
+    # genero automaticamente desde un Word (ver app.core.template_filler) a
+    # partir de los metadatos; None si el usuario subio su propio PDF ya
+    # armado. Permite que, al editar los metadatos mas adelante, se pueda
+    # volver a generar la caratula con los datos corregidos en vez de dejarla
+    # desactualizada (ver MainWindow.edit_metadata).
+    generated_template_kind: Optional[str] = None
+
     metadata: ProjectMetadata = field(default_factory=ProjectMetadata)
     settings: ProjectSettings = field(default_factory=ProjectSettings)
     sections: list[SectionNode] = field(default_factory=list)
@@ -163,6 +171,7 @@ class Project:
             "name": self.name,
             "template_path": self.template_path,
             "template_page_count": self.template_page_count,
+            "generated_template_kind": self.generated_template_kind,
             "metadata": self.metadata.to_dict(),
             "settings": self.settings.to_dict(),
             "sections": [s.to_dict() for s in self.sections],
@@ -181,6 +190,7 @@ class Project:
             name=data.get("name", "Proyecto"),
             template_path=data.get("template_path", ""),
             template_page_count=data.get("template_page_count"),
+            generated_template_kind=data.get("generated_template_kind"),
             metadata=ProjectMetadata.from_dict(data.get("metadata", {})),
             settings=ProjectSettings.from_dict(data.get("settings", {})),
             sections=[SectionNode.from_dict(s) for s in data.get("sections", [])],

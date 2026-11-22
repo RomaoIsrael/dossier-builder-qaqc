@@ -854,6 +854,22 @@ página exacta tras las inserciones.
   `DocumentItem.torque_backup_path`;
   `_rename_signed_originals_with_page_numbers` se renombro a
   `_rename_backups_with_page_numbers`, ahora cubre ambas carpetas).
+- **Editar metadatos ahora actualiza tambien la caratula generada**: antes,
+  el boton "Metadatos" solo actualizaba el nombre de archivo de salida y
+  las propiedades invisibles del PDF (Titulo/Autor/Asunto), pero la
+  caratula (portada + indice + caratula de CD) de una plantilla generada
+  automaticamente (LDSS, WO CAPEX o PCI) quedaba con los valores
+  originales si se corregia algun dato despues de crear el proyecto. Ahora,
+  al confirmar el dialogo de metadatos, si el proyecto se creo con una de
+  esas plantillas se regenera la caratula (mismo Word, mismos datos
+  nuevos) y se reemplaza en el mismo archivo, sin tocar el arbol de
+  secciones ni los documentos ya agregados (la cantidad/orden de paginas
+  de la plantilla no cambia, solo el texto). Si la regeneracion falla (ej.
+  Word no disponible), los metadatos igual quedan guardados y se avisa que
+  la caratula conserva los valores anteriores. Nuevo campo
+  `Project.generated_template_kind` ("ldss"/"wo_capex"/"pci"/`None` si se
+  subio un PDF propio) para saber cuando aplica
+  (`MainWindow._regenerate_template_caratula_if_applicable`).
 
 ## Roadmap / Fase 4
 
