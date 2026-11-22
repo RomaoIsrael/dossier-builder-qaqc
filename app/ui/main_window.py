@@ -1007,10 +1007,15 @@ class MainWindow(QMainWindow):
         agregados: la cantidad y el orden de paginas de la plantilla no
         cambian, solo el texto de sus campos.
         """
-        kind = self.project.generated_template_kind
+        kind = self.project.generated_template_kind or self._infer_generated_template_kind()
         entry = _GENERATED_TEMPLATE_KINDS.get(kind) if kind else None
         if entry is None:
             return
+        # Proyectos creados ANTES de que existiera generated_template_kind
+        # (ver changelog) no lo tienen guardado en su .dossierproj: una vez
+        # inferido a partir del nombre de archivo de la plantilla, se graba
+        # para no tener que volver a inferirlo la proxima vez.
+        self.project.generated_template_kind = kind
         template_label, generate_pdf_fn = entry
 
         self.statusBar().showMessage(
@@ -1038,6 +1043,23 @@ class MainWindow(QMainWindow):
         self._touch_project("Regenerar caratula de plantilla", template_pdf_path)
         self._refresh_ui()
         self.statusBar().showMessage(f"Caratula {template_label} actualizada con los nuevos datos.", 6000)
+
+    def _infer_generated_template_kind(self) -> Optional[str]:
+        """Proyectos LDSS/WO CAPEX/PCI creados ANTES de que existiera el
+        campo ``generated_template_kind`` no lo tienen guardado en su
+        .dossierproj (quedo en ``None`` al cargarlo). Se infiere aqui, por
+        esta unica vez, a partir del nombre de archivo de la plantilla
+        generada (``{project_id}_{ldss|wo_capex|pci}.pdf``, ver
+        ``template_filler._generate_template_pdf``): si coincide, el
+        llamador lo guarda en el proyecto para no tener que volver a
+        inferirlo. Devuelve ``None`` para un proyecto con PDF propio
+        subido (su nombre de archivo no sigue ese patron)."""
+        stem = Path(self.project.template_path).stem
+        prefix = f"{self.project.id}_"
+        if not stem.startswith(prefix):
+            return None
+        kind = stem[len(prefix) :]
+        return kind if kind in _GENERATED_TEMPLATE_KINDS else None
 
     def edit_settings(self) -> None:
         if not self._require_project():
