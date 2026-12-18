@@ -989,8 +989,20 @@ class MainWindow(QMainWindow):
         if not dialog.exec():
             return
         self.project.metadata = dialog.result_metadata()
+
+        # El campo "Proyecto" del formulario de Metadatos es, en la practica,
+        # el nombre del proyecto (titulo de la ventana, nombre de la carpeta
+        # de salida del dossier, nombre sugerido al hacer "Guardar como"):
+        # si se cambia aqui, debe reflejarse tambien en Project.name, no
+        # solo quedar en metadata.proyecto (antes no se actualizaba, pedido
+        # explicito del usuario).
+        new_name = self.project.metadata.proyecto.strip()
+        if new_name and new_name != self.project.name:
+            self.project.name = new_name
+
         self._touch_project("Editar metadatos")
         self._regenerate_template_caratula_if_applicable()
+        self._refresh_ui()
 
     def _regenerate_template_caratula_if_applicable(self) -> None:
         """Si la plantilla del proyecto se genero sola desde un Word (LDSS,

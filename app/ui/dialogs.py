@@ -428,6 +428,12 @@ usar como variables (<code>{codigo}</code>, <code>{pozo}</code>,
 <code>{locacion}</code>, <code>{mes}</code>, <code>{anio}</code>) dentro
 del patron de nombre del archivo de salida, configurable en
 &quot;Configuracion&quot; o &quot;Preferencias&quot;.</p>
+<p>El campo <i>Proyecto</i> es, en la practica, el nombre del proyecto: se
+usa en el titulo de la ventana, en el nombre sugerido al hacer
+&quot;Guardar como&quot; y en el nombre de la carpeta de salida del dossier
+(dentro de la carpeta que se elija al generar). Si se cambia aqui, se
+actualiza en todos esos lugares la proxima vez que se use cada uno (no
+renombra archivos ya generados anteriormente).</p>
 <p>Al crear un proyecto nuevo con plantilla <b>LDSS</b>, <b>WO CAPEX</b> o
 <b>PCI</b> (ver secci&oacute;n 2), este mismo formulario aparece primero, antes de
 crear el proyecto, para completar la plantilla con esos datos; el campo
